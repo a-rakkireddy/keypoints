@@ -1,0 +1,13 @@
+absl-py==2.3.1
+glfw==2.9.0
+gym==0.21.0
+matplotlib==3.10.5
+moviepy==2.2.1
+numpy==2.2.6
+pygame==2.6.1
+pyrr==0.10.3
+scikit-image==0.25.2
+tensorboard==2.20.0
+torch==2.8.0
+torchvision==0.23.0
+tqdm==4.67.1
