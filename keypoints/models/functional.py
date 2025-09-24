@@ -20,7 +20,7 @@ def prob_to_keypoints(prob, length):
 
 
 def logprob_to_keypoints(prob, length):
-    ruler = torch.log(torch.linspace(0, 1, length, device=prob.device)).type_as(prob).expand(1, 1, -1)
+    ruler = torch.log(torch.linspace(0, 1, length, device=prob.device)+1e-6).type_as(prob).expand(1, 1, -1)
     return torch.sum(torch.exp(prob + ruler), dim=2, keepdim=True).squeeze(2)
 
 

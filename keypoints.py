@@ -12,6 +12,7 @@ from keypoints.config import config
 from keypoints.models.losses import PerceptualLoss
 import os
 import sys
+from torch import nn
 
 
 if __name__ == '__main__':
@@ -49,7 +50,7 @@ if __name__ == '__main__':
         kp_network = torch.nn.DataParallel(kp_network)
 
     """ optimizer """
-    optim = Adam(kp_network.parameters(), lr=1e-4)
+    optim = Adam(kp_network.parameters(), lr=1e-5)
 
     """ optional debug logging to file """
     if args.debug:
@@ -109,7 +110,26 @@ if __name__ == '__main__':
     #     model, optimizer = amp.initialize(kp_network, optim, opt_level=args.opt_level)
 
     """ loss function """
-    criterion = PerceptualLoss(args.device)
+    perceptual_criterion = PerceptualLoss(args.device)
+    l2_criterion = nn.MSELoss()
+
+    # Lambda is a weight to balance the two losses. 
+    # 1.0 is a good starting point for L2 loss.
+    l2_lambda = 0.01
+
+    def hybrid_loss(reconstructed_x, target_x, mask):
+        # Apply the mask before calculating losses to ignore augmented areas
+        masked_recon = reconstructed_x * mask
+        masked_target = target_x * mask
+
+        # Calculate both losses
+        perceptual_loss = perceptual_criterion(masked_recon, masked_target)
+        l2_loss = l2_criterion(masked_recon, masked_target)
+
+        # Combine them using the lambda weight
+        return perceptual_loss + (l2_lambda * l2_loss)
+
+    criterion = hybrid_loss
 
     def to_device(data, device):
         return tuple([x.to(device) for x in data])
@@ -143,7 +163,7 @@ if __name__ == '__main__':
                 optim.zero_grad()
                 x_t, z, k, m, p, heatmap = kp_network(x, x_)
 
-                loss = criterion(x_t, x_)
+                loss = criterion(x_t, x_, loss_mask)
 
                 if args.debug and (i % args.debug_log_every == 0):
                     print(f"[EPOCH {epoch}][ITER {i}] loss={loss.item():.6f}")
@@ -203,7 +223,7 @@ if __name__ == '__main__':
                     loss_mask = loss_mask[:1]
 
                 x_t, z, k, m, p, heatmap = kp_network(x, x_)
-                loss = criterion(x_t, x_)
+                loss = criterion(x_t, x_, loss_mask)
 
                 if args.debug and (i % args.debug_log_every == 0):
                     print(f"[TEST][EPOCH {epoch}][ITER {i}] loss={loss.item():.6f}")
